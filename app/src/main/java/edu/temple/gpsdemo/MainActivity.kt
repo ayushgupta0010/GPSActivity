@@ -12,34 +12,56 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.Marker
+import com.google.android.gms.maps.model.MarkerOptions
 
 class MainActivity : AppCompatActivity() {
+    var marker: Marker? = null
+    val locationRequestLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
 
-    val locationRequestLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
+        }
 
-    }
+    var map: GoogleMap? = null
 
-    var map : GoogleMap? = null
-
-    val mapView : MapView by lazy {
+    val mapView: MapView by lazy {
         findViewById(R.id.mapView)
     }
 
-    val speedTextView : TextView by lazy {
+    val speedTextView: TextView by lazy {
         findViewById(R.id.speedTextView)
     }
 
-    var previousLocation : Location? = null
+    var previousLocation: Location? = null
 
     val locationManager: LocationManager by lazy {
         getSystemService(LocationManager::class.java)
     }
 
     val locationListener = LocationListener { currentLocation ->
+        previousLocation?.run {
+            speedTextView.text =
+                ((currentLocation.distanceTo(this)) / ((currentLocation.time - this.time) / 1000f)).toString()
+        }
+        previousLocation = currentLocation
 
+        val latlng = LatLng(currentLocation.latitude, currentLocation.longitude)
 
+        map?.animateCamera(
+            CameraUpdateFactory.newLatLngZoom(latlng, 17f)
+        )
+
+        if (marker == null) {
+            marker = map?.addMarker(
+                MarkerOptions().title("Me").position(latlng)
+            )
+        } else {
+            marker?.position = latlng
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +76,8 @@ class MainActivity : AppCompatActivity() {
 
         mapView.onCreate(savedInstanceState)
         mapView.getMapAsync { map = it }
+
+        locationRequestLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
     override fun onStart() {
@@ -65,7 +89,12 @@ class MainActivity : AppCompatActivity() {
         mapView.onResume()
 
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                1000,
+                0f,
+                locationListener
+            )
         }
 
         super.onResume()
